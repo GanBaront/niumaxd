@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,8 +8,8 @@ namespace NiuMa
 {
     internal sealed class OffWorkReminder
     {
-        DateTime lastShown = DateTime.MinValue;
-        Window popup;
+        static DateTime lastShown = DateTime.MinValue;
+        static Window popup;
 
         internal string Due(AppSettings settings, DateTime now)
         {
@@ -29,10 +30,35 @@ namespace NiuMa
             return evening ? "晚上" : "中午";
         }
 
+        // 所有进程共用一个时间戳，独占打开以防同时读到旧值。
+        static bool ClaimMinute(DateTime minute)
+        {
+            try
+            {
+                Directory.CreateDirectory(AppSettings.Dir);
+                string path = Path.Combine(AppSettings.Dir, "last-reminder");
+                using (var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                {
+                    byte[] bytes = new byte[sizeof(long)];
+                    if (file.Read(bytes, 0, bytes.Length) == bytes.Length &&
+                        BitConverter.ToInt64(bytes, 0) == minute.Ticks) return false;
+                    file.Position = 0;
+                    file.Write(BitConverter.GetBytes(minute.Ticks), 0, bytes.Length);
+                    return true;
+                }
+            }
+            catch (IOException ex)
+            {
+                // 其他进程正在处理。其他磁盘故障仍保留进程内提醒。
+                return (ex.HResult & 0xffff) != 32;
+            }
+            catch (UnauthorizedAccessException) { return true; }
+        }
+
         internal void Check(AppSettings settings, DateTime now)
         {
             string period = Due(settings, now);
-            if (period == null) return;
+            if (period == null || !ClaimMinute(lastShown)) return;
             if (popup != null) popup.Close();
             popup = CreateWindow(period, now);
             popup.Closed += (s, e) => popup = null;
