@@ -206,7 +206,7 @@ namespace NiuMa
             var autoBtn = new Button { Content = "重置 100%", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
             autoBtn.Click += (o, e) => _scale.Value = 1.0;
             p4.Children.Add(autoBtn);
-            Row("界面大小", p4, "100% = 按屏幕自动适配（约占屏幕高度一半）；任何分辨率都不会超出屏幕");
+            Row("界面大小", p4, "展开时拖动窗口边缘或四角可调整大小，100% 为自动适配。");
             _bgPath = Box(_s.BgPath);
             _bgPath.IsReadOnly = true;
             var pick = new Button { Content = "选择…", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0) };
@@ -247,6 +247,7 @@ namespace NiuMa
             var ok = new Button { Content = "保存", Background = Ui.B("#B9DFFF"), Foreground = Ui.Blue, FontWeight = FontWeights.Bold, Width = 84, Height = 30, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
             ok.Click += (o, e) => Save();
             var cancel = new Button { Content = "取消", Width = 84, Height = 30, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+            cancel.Click += (o, e) => Close();
             var restore = new Button { Content = "恢复默认", Height = 30, Padding = new Thickness(10, 0, 10, 0) };
             restore.Click += (o, e) => RestoreDefaults();
             var bar = new DockPanel { Margin = new Thickness(20, 10, 20, 12), LastChildFill = true };
@@ -324,6 +325,8 @@ namespace NiuMa
         }
 
         // 实时预览：每次改动都应用到主窗口，取消时回滚
+        internal void PreviewZoom(double zoom) { _scale.Value = zoom; }
+
         void Changed()
         {
             if (!_ready) return;

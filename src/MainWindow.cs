@@ -53,6 +53,7 @@ namespace NiuMa
             _quoteIdx = new Random().Next(1000);
 
             BuildUi();
+            EnableResize();
             BuildTray();
             ApplySettings(_s, false);
 
@@ -150,10 +151,15 @@ namespace NiuMa
         // 无论 1080p / 2K / 4K、任何系统缩放比例，看起来的比例都一致
         const double RefHeight = 1050;
 
+        static double AutoScale(Rect wa)
+        {
+            return Math.Max(0.6, Math.Min(3.0, wa.Height / RefHeight));
+        }
+
         double EffectiveScale()
         {
             var wa = CurrentWorkArea();
-            double auto = Math.Max(0.6, Math.Min(3.0, wa.Height / RefHeight));
+            double auto = AutoScale(wa);
             double sc = auto * Math.Max(0.5, Math.Min(2.0, _s.UiZoom));
             // 无论怎么放大，都不超出屏幕（只影响显示，不写回设置）
             var c = (UIElement)Content;
