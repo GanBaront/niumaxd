@@ -42,26 +42,24 @@ namespace NiuMa
             sc.S = AppSettings.Time(s.StartTime, new TimeSpan(10, 0, 0)).TotalSeconds;
             sc.E = AppSettings.Time(s.EndTime, new TimeSpan(19, 0, 0)).TotalSeconds;
             if (sc.E <= sc.S) sc.E = sc.S + 1;
-            if (s.LunchEnabled)
-            {
-                sc.LS = Math.Max(sc.S, AppSettings.Time(s.LunchStart, new TimeSpan(12, 0, 0)).TotalSeconds);
-                sc.LE = Math.Min(sc.E, AppSettings.Time(s.LunchEnd, new TimeSpan(13, 0, 0)).TotalSeconds);
-                sc.Lunch = sc.LE > sc.LS && (sc.LE - sc.LS) < (sc.E - sc.S);
-            }
+            sc.LS = Math.Max(sc.S, AppSettings.Time(s.LunchStart, new TimeSpan(12, 0, 0)).TotalSeconds);
+            sc.LE = Math.Min(sc.E, AppSettings.Time(s.LunchEnd, new TimeSpan(13, 0, 0)).TotalSeconds);
+            sc.Lunch = sc.LE > sc.LS && (sc.LE - sc.LS) < (sc.E - sc.S);
+            if (!s.LunchEnabled && (sc.LS <= sc.S || sc.LE >= sc.E)) sc.Lunch = false;
             return sc;
         }
 
-        static double PaidUntil(Sched sc, double t)
+        static double PaidUntil(Sched sc, double t, bool deductLunch)
         {
             double v = Math.Min(Overlap(sc.S, sc.E, t), sc.E - sc.S);
-            if (sc.Lunch) v -= Math.Min(Overlap(sc.LS, sc.LE, t), sc.LE - sc.LS);
+            if (deductLunch && sc.Lunch) v -= Math.Min(Overlap(sc.LS, sc.LE, t), sc.LE - sc.LS);
             return Math.Max(0, v);
         }
 
         public static double PaidSecondsPerDay(AppSettings s)
         {
             var sc = GetSched(s);
-            return PaidUntil(sc, 86400);
+            return PaidUntil(sc, 86400, s.LunchEnabled);
         }
 
         public static Snapshot Compute(AppSettings s, DateTime now)
@@ -70,7 +68,7 @@ namespace NiuMa
             var sc = GetSched(s);
             double t = (now - now.Date).TotalSeconds;
             r.DailyPay = s.DailyPay();
-            r.PaidSeconds = PaidUntil(sc, 86400);
+            r.PaidSeconds = PaidUntil(sc, 86400, s.LunchEnabled);
             double rate = r.PaidSeconds > 0 ? r.DailyPay / r.PaidSeconds : 0;
             r.HourlyPay = rate * 3600;
 
@@ -80,7 +78,7 @@ namespace NiuMa
                 return r;
             }
 
-            r.PaidElapsed = PaidUntil(sc, t);
+            r.PaidElapsed = PaidUntil(sc, t, s.LunchEnabled);
             r.Earned = rate * r.PaidElapsed;
             r.Progress = r.PaidSeconds > 0 ? r.PaidElapsed / r.PaidSeconds : 0;
 
@@ -92,13 +90,14 @@ namespace NiuMa
             else if (sc.Lunch && t >= sc.LS && t < sc.LE)
             {
                 r.State = WorkState.Lunch;
+                if (!s.LunchEnabled) r.Speed = rate;
                 r.SecondsToNext = sc.LE - t;
             }
             else if (t < sc.E)
             {
                 r.State = WorkState.Working;
                 r.Speed = rate;
-                r.SecondsToNext = sc.E - t;
+                r.SecondsToNext = (sc.Lunch && t < sc.LS ? sc.LS : sc.E) - t;
             }
             else if (s.Overtime)
             {

@@ -21,7 +21,7 @@ namespace NiuMa
         TextBlock _title, _clock, _status, _countdown, _speed, _wish, _progressText, _hoursText,
                   _month, _monthSub, _hourly, _quote, _mask, _miniMask, _miniStatus;
         Odometer _odo, _miniOdo;
-        Button _eyeBtn, _pinBtn;
+        Button _eyeBtn, _miniEyeBtn, _pinBtn;
         ScaleTransform _scale = new ScaleTransform(1, 1);
         Forms.NotifyIcon _tray;
         Stopwatch _sw = Stopwatch.StartNew();
@@ -235,7 +235,7 @@ namespace NiuMa
 
             var header = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 8) };
             var btns = new StackPanel { Orientation = Orientation.Horizontal };
-            _eyeBtn = Ui.IconButton(((char)0xE7B3).ToString(), "老板来了：隐藏金额 (Ctrl+Alt+H)", ToggleMask);
+            _eyeBtn = CreateEyeButton();
             _pinBtn = Ui.IconButton(((char)0xE718).ToString(), "窗口置顶", () => { _s.Topmost = !_s.Topmost; ApplyVisual(_s); _s.Save(); });
             btns.Children.Add(_eyeBtn);
             btns.Children.Add(_pinBtn);
@@ -344,6 +344,9 @@ namespace NiuMa
             _miniStatus.VerticalAlignment = VerticalAlignment.Center;
             _miniStatus.Margin = new Thickness(10, 0, 0, 0);
             row.Children.Add(_miniStatus);
+            _miniEyeBtn = CreateEyeButton();
+            _miniEyeBtn.Margin = new Thickness(6, 0, 0, 0);
+            row.Children.Add(_miniEyeBtn);
             _mini = new Border
             {
                 Child = row, Padding = new Thickness(14, 8, 14, 8), CornerRadius = new CornerRadius(15),
@@ -351,7 +354,7 @@ namespace NiuMa
             };
             return _mini;
         }
-        static string Glyph(int code) { return ((char)code).ToString(); }
+
 
         MenuItem Item(string header, Action a)
         {
@@ -457,7 +460,8 @@ namespace NiuMa
             _mask.Text = m ? _s.Currency + " ****.**" : "";
             _miniMask.Text = _mask.Text;
             _mask.Visibility = _miniMask.Visibility = m ? Visibility.Visible : Visibility.Collapsed;
-            ((TextBlock)_eyeBtn.Content).Text = Glyph(m ? 0xED1A : 0xE7B3);
+            SetEyeState(_eyeBtn, m);
+            SetEyeState(_miniEyeBtn, m);
         }
 
         void OnRender(object sender, EventArgs e)
@@ -489,12 +493,23 @@ namespace NiuMa
             _clock.Text = now.ToString("yyyy-MM-dd") + "  " + Week[(int)now.DayOfWeek] + "  " + now.ToString("HH:mm:ss");
             string st, cd, mini;
             Brush color;
+            string target = now.Date.AddSeconds(Math.Round(now.TimeOfDay.TotalSeconds + r.SecondsToNext)).ToString("HH:mm");
             switch (r.State)
             {
                 case WorkState.RestDay: st = "休息日"; color = Ui.Leaf; cd = "今天不用当牛马，好好休息。"; mini = "休息"; break;
-                case WorkState.BeforeWork: st = "还没上班"; color = Ui.Gray; cd = "距离上班还有 " + Engine.Duration(r.SecondsToNext, true); mini = "未上班"; break;
-                case WorkState.Lunch: st = "午休中"; color = Ui.Leaf; cd = "午休还剩 " + Engine.Duration(r.SecondsToNext, true) + "，暂停计薪"; mini = "午休"; break;
-                case WorkState.Working: st = "上班中"; color = Ui.Blue; cd = "距离下班还有 " + Engine.Duration(r.SecondsToNext, true); mini = Engine.Duration(r.SecondsToNext, false) + "后下班"; break;
+                case WorkState.BeforeWork:
+                case WorkState.Lunch:
+                    bool lunch = r.State == WorkState.Lunch;
+                    st = lunch ? "午休中" : "还没上班";
+                    color = lunch ? Ui.Leaf : Ui.Gray;
+                    cd = "距离 " + target + " 上班还有 " + Engine.Duration(r.SecondsToNext, true);
+                    mini = Engine.Duration(r.SecondsToNext, false) + "后上班";
+                    break;
+                case WorkState.Working:
+                    st = "上班中"; color = Ui.Blue;
+                    cd = "距离 " + target + " 下班还有 " + Engine.Duration(r.SecondsToNext, true);
+                    mini = Engine.Duration(r.SecondsToNext, false) + "后下班";
+                    break;
                 case WorkState.Overtime: st = "加班中"; color = Ui.Carrot; cd = "已加班 " + Engine.Duration(r.OvertimeSeconds, true) + "，按 " + _s.OvertimeRate + " 倍计"; mini = "加班中"; break;
                 default: st = "已下班"; color = Ui.Leaf; cd = "今天的牛马已下线，快跑！"; mini = "已下班"; break;
             }

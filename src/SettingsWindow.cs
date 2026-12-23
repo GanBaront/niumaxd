@@ -158,13 +158,13 @@ namespace NiuMa
             Section("上班时间");
             _start = Box(_s.StartTime, 70);
             _end = Box(_s.EndTime, 70);
-            Row("上班时间", H(_start, L("24 小时制")));
+            Row("上午上班", H(_start, L("24 小时制")));
             _lunch = Check("扣除午休（午休不计薪）", _s.LunchEnabled);
             _lunchS = Box(_s.LunchStart, 70);
             _lunchE = Box(_s.LunchEnd, 70);
             Row("中午下班", H(_lunchS, L("下午上班"), _lunchE));
             Row("晚上下班", H(_end));
-            Row("午休计薪", _lunch);
+            Row("午休计薪", _lunch, "倒计时按上下午分段，是否扣除午休只影响计薪。");
             _notify = Check("中午、晚上下班时弹出置顶提醒", _s.OffWorkNotify);
             Row("上下班提醒", _notify, "仅工作日生效，含上班托盘提醒。午休计薪时也会提醒。");
             var days = new WrapPanel();
@@ -292,15 +292,10 @@ namespace NiuMa
             t.LunchEnabled = _lunch.IsChecked == true;
             TimeSpan ls, le;
             if (!AppSettings.TryParseTime(_lunchS.Text, out ls) || !AppSettings.TryParseTime(_lunchE.Text, out le))
-            {
-                if (t.LunchEnabled || _notify.IsChecked == true) return "中午下班和下午上班时间格式应为 HH:mm";
-            }
-            else
-            {
-                if (_notify.IsChecked == true && (ls <= ts || ls >= te)) return "中午下班时间应在上班和晚上下班之间";
-                if (t.LunchEnabled && (le <= ls || ls < ts || le > te)) return "午休时间需在上班时段内，且结束晚于开始";
-                t.LunchStart = ls.ToString(@"hh\:mm"); t.LunchEnd = le.ToString(@"hh\:mm");
-            }
+                return "中午下班和下午上班时间格式应为 HH:mm";
+            if (ls <= ts || le <= ls || le >= te)
+                return "请按上午上班、中午下班、下午上班、晚上下班的顺序设置时间";
+            t.LunchStart = ls.ToString(@"hh\:mm"); t.LunchEnd = le.ToString(@"hh\:mm");
             var days = new System.Collections.Generic.List<string>();
             for (int i = 0; i < 7; i++) if (_days[i].IsChecked == true) days.Add(i.ToString());
             t.WorkDays = string.Join(",", days);
